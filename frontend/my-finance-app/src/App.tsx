@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { Pie } from 'react-chartjs-2';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
+import WebApp from '@twa-dev/sdk';
 import './App.css';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
@@ -30,12 +31,12 @@ interface CategoryStat {
 }
 
 function App() {
-  const [userId] = useState<number>(123456789); // Заглушка, потом заменим на реальный Telegram ID
+  const [userId, setUserId] = useState<number>(0);
   const [balance, setBalance] = useState<Balance | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [stats, setStats] = useState<CategoryStat[]>([]);
   const [showForm, setShowForm] = useState(false);
-  
+
   const [amount, setAmount] = useState('');
   const [type, setType] = useState('expense');
   const [category, setCategory] = useState('food');
@@ -43,46 +44,42 @@ function App() {
 
   const categories = ['food', 'transport', 'housing', 'entertainment', 'health', 'education', 'other'];
 
-const fetchData = React.useCallback(async () => {
-  try {
-    const balanceRes = await axios.get(`${API_URL}/balance/${userId}`);
-    setBalance(balanceRes.data);
-    
-    const transactionsRes = await axios.get(`${API_URL}/transactions/${userId}`);
-    setTransactions(transactionsRes.data.slice(0, 5));
-    
-    const statsRes = await axios.get(`${API_URL}/stats/${userId}`);
-    setStats(statsRes.data);
-  } catch (error) {
-    console.error('Error fetching data:', error);
-  }
-}, [userId]);
+  useEffect(() => {
+    WebApp.ready();
+    WebApp.expand();
 
-useEffect(() => {
-  if (userId > 0) {
-    fetchData();
-  }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [userId]);
+    const tgUser = WebApp.initDataUnsafe.user;
+    if (tgUser) {
+      setUserId(tgUser.id);
+    } else {
+      setUserId(123456789);
+    }
+  }, []);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       const balanceRes = await axios.get(`${API_URL}/balance/${userId}`);
       setBalance(balanceRes.data);
-      
+
       const transactionsRes = await axios.get(`${API_URL}/transactions/${userId}`);
-      setTransactions(transactionsRes.data.slice(0, 5)); // Последние 5
-      
+      setTransactions(transactionsRes.data.slice(0, 5));
+
       const statsRes = await axios.get(`${API_URL}/stats/${userId}`);
       setStats(statsRes.data);
     } catch (error) {
       console.error('Error fetching data:', error);
     }
-  };
+  }, [userId]);
+
+  useEffect(() => {
+    if (userId > 0) {
+      fetchData();
+    }
+  }, [userId, fetchData]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     const transaction = {
       user_id: userId,
       amount: parseFloat(amount),
@@ -97,10 +94,11 @@ useEffect(() => {
       setAmount('');
       setDescription('');
       setShowForm(false);
-      fetchData(); // Обновляем данные
+      WebApp.showAlert('Транзакция добавлена!');
+      fetchData();
     } catch (error) {
       console.error('Error creating transaction:', error);
-      alert('Ошибка при сохранении транзакции');
+      WebApp.showAlert('Ошибка при сохранении');
     }
   };
 
@@ -156,7 +154,7 @@ useEffect(() => {
               <option value="income">Доход</option>
             </select>
           </div>
-          
+
           <div className="form-group">
             <label>Сумма</label>
             <input
