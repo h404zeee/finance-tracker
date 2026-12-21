@@ -43,9 +43,26 @@ function App() {
 
   const categories = ['food', 'transport', 'housing', 'entertainment', 'health', 'education', 'other'];
 
-  useEffect(() => {
+const fetchData = React.useCallback(async () => {
+  try {
+    const balanceRes = await axios.get(`${API_URL}/balance/${userId}`);
+    setBalance(balanceRes.data);
+    
+    const transactionsRes = await axios.get(`${API_URL}/transactions/${userId}`);
+    setTransactions(transactionsRes.data.slice(0, 5));
+    
+    const statsRes = await axios.get(`${API_URL}/stats/${userId}`);
+    setStats(statsRes.data);
+  } catch (error) {
+    console.error('Error fetching data:', error);
+  }
+}, [userId]);
+
+useEffect(() => {
+  if (userId > 0) {
     fetchData();
-  }, [userId]);
+  }
+}, [userId, fetchData]);
 
   const fetchData = async () => {
     try {
